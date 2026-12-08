@@ -28,6 +28,18 @@ You need the **Claude desktop app** and a paid Claude plan (Pro or higher).
    ```
 2. Type `/focicounter:start` (or just say "count foci in my images").
 
+### Commands in Claude
+
+| Type | What it does |
+|---|---|
+| `/focicounter:start` | Start or continue an analysis of your own images (the full guided workflow) |
+| `/focicounter:demo` | 10-minute practice run on built-in synthetic images with known answers |
+| `/focicounter:status` | List your analyses and what each one needs next |
+| `/focicounter:setup` | Install, check, repair or update the software on this computer |
+
+You can also just describe what you want ("count the foci in my images") and Claude picks the
+right one.
+
 To get a newer version later, type `/plugin marketplace update focicounter-tools`; Claude then
 updates the installation on the next start.
 

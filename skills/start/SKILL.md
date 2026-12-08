@@ -1,6 +1,6 @@
 ---
 name: start
-description: Start or continue a FociCounter analysis - counting DNA-damage repair foci (gammaH2AX, 53BP1, RAD51 and similar) per nucleus in immunofluorescence microscopy images. Use when the user wants to count foci, analyse IF/DAPI images, install or set up FociCounter, check their installation, or continue an analysis. Installs everything on first use.
+description: Start or continue a FociCounter analysis - counting DNA-damage repair foci (gammaH2AX, 53BP1, RAD51 and similar) per nucleus in immunofluorescence microscopy images. Use when the user wants to count foci, analyse IF/DAPI images, or continue an analysis. Installs everything on first use.
 ---
 
 # FociCounter guide
@@ -46,13 +46,20 @@ Always quote paths (they often contain spaces). On Windows use forward slashes i
 2. Check the installation silently: run `FC --version` and `FC doctor`.
    - Prints `ALL CHECKS PASSED` and the version equals the `version` in
      `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` -> say "Everything is ready." and go to
-     Part 3 (or Part 2b if they have analyses already, see Part 5).
+     Part 3 (or Part 5 if they want to continue an earlier analysis).
    - The program is missing (first time) -> Part 2.
    - The version differs (FociCounter was updated) -> say "FociCounter was updated; I'll update
      your installation too (a minute or two)." and run the setup (Part 2, step 3) without the
      long explanation.
    - A check prints FAIL -> run the setup again (it repairs); if it still fails, see
      Troubleshooting.
+
+3. **First time only, after installing:** offer the 10-minute demo before their own images:
+   > "Would you like a quick practice run first? I have a small made-up experiment with known
+   > answers (two groups, six images). It takes about 10 minutes and shows every step, including
+   > the counting window. Or we can go straight to your images."
+
+   If yes, follow `${CLAUDE_PLUGIN_ROOT}/skills/demo/SKILL.md`, then come back to Part 3.
 
 ## Part 2 - First-time installation
 
@@ -212,11 +219,11 @@ Offer a short methods paragraph for their paper (settings, calibration result, n
 
 ## Part 5 - Coming back later
 
-If the user returns ("continue my analysis"), look for analysis folders (those with an
-`analysis.yaml`) in the results folder they used (ask if unknown; default
-`Documents/FociCounter`). List them by name and date, ask which one, run `FC status` and follow
-`NEXT STEP:`, explaining in plain words where they are ("You've counted 8 of 12 nuclei; shall
-we finish the counting?").
+If the user returns ("continue my analysis"), run `FC list "<results folder>"` (ask for the
+folder if unknown; default `Documents/FociCounter`). It prints every analysis with its creation
+date and a `NEXT STEP:` line. If there are several, ask which one by name and date. Then explain
+in plain words where they are ("You've counted 8 of 12 nuclei; shall we finish the counting?")
+and continue with that step of Part 4.
 
 ## Rules (important)
 
