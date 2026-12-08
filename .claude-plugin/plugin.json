@@ -1,7 +1,7 @@
 {
   "name": "focicounter",
   "displayName": "FociCounter",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Count DNA-damage repair foci (gammaH2AX, 53BP1, RAD51...) per nucleus in immunofluorescence images. Claude installs everything, then guides you: segment nuclei, hand-count a small sample, calibrate, count all, export Excel.",
   "author": {
     "name": "Evalds Viguls"
