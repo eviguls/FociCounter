@@ -136,6 +136,29 @@ The agent runs the commands above, chooses channels and settings, reads the cali
 and explains it. It **edits only settings and analysis folders, never the code in `src/`**, so
 every result is reproducible from `analysis.yaml` + the input files.
 
+## Methods text and citation
+
+Template for a paper's methods (fill in the bracketed parts from `analysis.yaml`,
+`calibration/` and `results.xlsx`):
+
+> Foci were counted with FociCounter v[version] (https://github.com/eviguls/FociCounter). Nuclei
+> were segmented on the [DAPI] channel with Cellpose-SAM [1]; nuclei touching the image border
+> were excluded[, and nuclei with incorrect outlines were excluded after visual review (n = [N])].
+> [53BP1] foci were detected with [Spotiflow [2] / a per-nucleus noise-normalised
+> Laplacian-of-Gaussian detector]. Detector settings were calibrated against blind manual counts of
+> [N] randomly sampled nuclei from [N] images covering all conditions, maximising agreement
+> (R² about the identity line); leave-one-image-out cross-validation gave R² = [x], mean absolute
+> error = [x] foci per nucleus and Bland-Altman bias = [x]. The calibrated settings were then
+> applied unchanged to all [N] nuclei. Statistics used [per-image / per-experiment] means.
+
+Please also cite the tools it builds on:
+
+1. Pachitariu M., Rariden M., Stringer C. (2025). Cellpose-SAM: superhuman generalization for
+   cellular segmentation. *bioRxiv*.
+2. Dominguez Mantes A. et al. (2025). Spotiflow: accurate and efficient spot detection for
+   fluorescence microscopy with deep stereographic flow regression. *Nature Methods*.
+   https://doi.org/10.1038/s41592-025-02662-x
+
 ## Development
 
 ```

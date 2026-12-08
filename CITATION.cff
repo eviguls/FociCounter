@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use FociCounter, please cite it as below, together with Cellpose-SAM and Spotiflow (see README)."
+title: "FociCounter: calibrated counting of DNA-damage repair foci in immunofluorescence images"
+authors:
+  - family-names: Viguls
+    given-names: Evalds
+version: 0.4.1
+date-released: 2026-12-08
+license: MIT
+repository-code: "https://github.com/eviguls/FociCounter"
+keywords: [microscopy, immunofluorescence, DNA damage, foci, cellpose, spotiflow]
