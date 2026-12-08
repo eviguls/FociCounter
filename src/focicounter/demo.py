@@ -113,3 +113,65 @@ def make_demo(out_dir: str | Path, seed: int = 0) -> Path:
         "truth.csv holds the true number of foci in every nucleus; truth_summary.csv the group means.\n",
         encoding="utf-8")
     return out
+
+
+# ---- using the truth: skip the hand counting, and check the results ---------------------------
+
+def truth_per_nucleus(a) -> pd.Series:
+    """True foci count of every segmented nucleus of a demo analysis (index: nucleus_uid).
+
+    Nuclei are matched to the truth by centre (within 3 µm, same image). Raises ValueError for an
+    analysis whose image folder has no demo ``truth.csv``, so real data can never be touched.
+    """
+    from .stages import NUCLEI_TABLE
+
+    tf = Path(a.meta.input_dir) / "truth.csv"
+    if not tf.exists():
+        raise ValueError(f"{a.root} is not a demo analysis (its image folder has no truth.csv)")
+    truth = pd.read_csv(tf)
+    nuclei = pd.read_csv(a.path(*NUCLEI_TABLE))
+    rel = {f.field_id: f.relpath for f in a.meta.fields}
+    out: dict[str, int] = {}
+    for _, n in nuclei.iterrows():
+        t = truth[truth["file"] == rel.get(n["field_id"])]
+        if len(t):
+            d = np.hypot(t["centroid_y_um"] - n["centroid_y_um"], t["centroid_x_um"] - n["centroid_x_um"]).to_numpy()
+            if d.min() <= 3:
+                out[n["nucleus_uid"]] = int(t["true_foci"].iloc[int(d.argmin())])
+    return pd.Series(out, name="true_foci", dtype=int)
+
+
+def fill_true_counts(a) -> int:
+    """Demo only: put the true count into every blank hand count (instead of clicking).
+
+    Returns the number of nuclei filled; each is marked "demo: true count" in the note column.
+    """
+    from .stages import MANUAL_TABLE
+
+    truth = truth_per_nucleus(a)
+    a.require("sample")
+    path = a.path(*MANUAL_TABLE)
+    manual = pd.read_csv(path, dtype={"note": "object", "exclude": "object"})
+    todo = manual["manual_count"].isna() & manual["nucleus_uid"].isin(truth.index)
+    manual.loc[todo, "manual_count"] = manual.loc[todo, "nucleus_uid"].map(truth)
+    manual.loc[todo, "note"] = "demo: true count"
+    manual.to_csv(path, index=False)
+    return int(todo.sum())
+
+
+def check(a) -> dict:
+    """How close the final counts are to the truth: per-nucleus agreement and the group means."""
+    from .metrics import agreement
+
+    a.require("count")
+    truth = truth_per_nucleus(a)
+    per = pd.read_csv(a.path("tables", "nuclei_foci.csv"))
+    if "excluded" in per:
+        per = per[~per["excluded"].astype(bool)]
+    per = per[per["nucleus_uid"].isin(truth.index)]
+    true = truth.reindex(per["nucleus_uid"]).to_numpy(float)
+    res = agreement(true, per["n_foci"].to_numpy(float))
+    res["groups"] = (per.assign(true=true).groupby("group")
+                     .agg(n=("n_foci", "size"), true_mean=("true", "mean"), counted_mean=("n_foci", "mean"))
+                     .round(1).to_dict(orient="index"))
+    return res

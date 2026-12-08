@@ -233,6 +233,7 @@ and continue with that step of Part 4.
 - **Hand counts are the user's data.** Never type or change a number in
   `calibration/manual_counts.csv`. Exclude a nucleus only through the windows, or by putting `x`
   in its `exclude` column when the user tells you to in their own words, naming that nucleus.
+  The one exception is `FC demo-fill` in the demo, at the user's choice (it refuses real data).
 - Never run `sample --force` on an analysis with hand counts unless the user explicitly asks
   (it deletes them). To get more nuclei, use `sample --add N`.
 - Never move, rename, delete or modify the user's images.

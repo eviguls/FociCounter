@@ -10,6 +10,8 @@
     focicounter status   ANALYSIS
     focicounter list     [ROOT]          (all analyses in a results folder + their next step)
     focicounter demo     OUT_DIR         (synthetic demo images with known foci counts)
+    focicounter demo-fill  ANALYSIS      (demo only: true counts instead of hand counting)
+    focicounter demo-check ANALYSIS      (demo only: final counts vs the true counts)
     focicounter inspect  IMAGE
     focicounter doctor   [--models]      (check this computer can run everything)
 
@@ -168,6 +170,26 @@ def _demo(a: argparse.Namespace) -> None:
           f"Next: focicounter init \"{out}\" --name demo --nuclear DAPI --foci 53BP1")
 
 
+def _demo_fill(a: argparse.Namespace) -> None:
+    from .analysis import Analysis
+    from .demo import fill_true_counts
+
+    n = fill_true_counts(Analysis(a.analysis))
+    print(f"DEMO: filled {n} hand counts with the true counts (instead of clicking).\n"
+          f"Next: focicounter calibrate {a.analysis}")
+
+
+def _demo_check(a: argparse.Namespace) -> None:
+    from .analysis import Analysis
+    from .demo import check
+
+    res = check(Analysis(a.analysis))
+    print(f"DEMO CHECK against the true counts ({res['n']} nuclei): R2 (y = x) {res['r2_identity']:.2f}, "
+          f"MAE {res['mae']:.1f} foci per nucleus, bias {res['bias']:+.1f}")
+    for g, v in res["groups"].items():
+        print(f"  {g}: true mean {v['true_mean']}, FociCounter mean {v['counted_mean']} ({v['n']} nuclei)")
+
+
 def _doctor(a: argparse.Namespace) -> None:
     from .doctor import run
 
@@ -238,6 +260,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("out_dir")
     s.add_argument("--seed", type=int, default=0)
     s.set_defaults(func=_demo)
+
+    s = sub.add_parser("demo-fill", help="demo only: fill the hand counts with the true counts (skip clicking)")
+    s.add_argument("analysis")
+    s.set_defaults(func=_demo_fill)
+
+    s = sub.add_parser("demo-check", help="demo only: compare the final counts with the true counts")
+    s.add_argument("analysis")
+    s.set_defaults(func=_demo_check)
 
     s = sub.add_parser("doctor", help="check that this computer can run FociCounter")
     s.add_argument("--models", action="store_true", help="also download the Cellpose and Spotiflow weights")

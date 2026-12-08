@@ -28,8 +28,16 @@ Use a `FociCounter/demo` folder in their Documents (if it already exists, use `d
 - **Check outlines:** offer `FC review "<ANALYSIS>"` briefly ("click a nucleus to leave it out;
   here they should all be fine, so just look and press Finished"). Optional.
 - **Pick nuclei:** `FC sample "<ANALYSIS>"` (6 nuclei, blind to the group).
-- **Hand count:** `FC annotate "<ANALYSIS>"` in the background, with the counting-window
-  explanation from 4.5. Wait for `COUNTING WINDOW CLOSED`.
+- **Hand count:** ask first: "Would you like to try the counting window yourself (3-5 minutes,
+  recommended: it's the part you'll do with real images), or shall I fill in the true counts so we
+  go straight to the results?"
+  - Try it: `FC annotate "<ANALYSIS>"` in the background, with the counting-window explanation
+    from 4.5. Wait for `COUNTING WINDOW CLOSED`.
+  - Skip: `FC demo-fill "<ANALYSIS>"`. It fills the known true counts (it refuses anything that is
+    not a demo analysis). Say: "Done: I used the true numbers in place of your clicks. With real
+    images there are no true numbers, so this shortcut exists only in the demo."
+  - Both: they can count a few nuclei, close the window, and you run `demo-fill` for the rest
+    (it fills only the blank ones; their own counts stay).
 - **Calibrate:** `FC calibrate "<ANALYSIS>"`, show `calibration/agreement.png` and explain it as
   in 4.6. With only 6 nuclei it may say *not reliable*: explain that this is expected for a
   practice run (real analyses use 12-30 nuclei), and that for the demo you'll continue anyway.
@@ -38,9 +46,10 @@ Use a `FociCounter/demo` folder in their Documents (if it already exists, use `d
   at **Group summary**.
 
 ## 4. Reveal the answers
-Read `<images folder>/truth_summary.csv` (true mean foci per group) and the **Group summary**
-sheet (FociCounter's mean per group). Show a three-row table: group, true mean, FociCounter mean,
-and say in one sentence how close it got. Point out that the Irradiated group has many more foci
+Run `FC demo-check "<ANALYSIS>"`. It prints the agreement with the truth over every nucleus
+(R² about y = x, average error per nucleus, bias) and, per group, the true and the FociCounter
+mean. Show a three-row table: group, true mean, FociCounter mean, and say in one sentence how
+close it got (e.g. "R² 0.98: on average FociCounter is off by less than one focus per nucleus"). Point out that the Irradiated group has many more foci
 than Control in both, which is the result a real experiment would look for.
 
 If the user's own hand counts differed a lot from the truth, say it kindly: in real data there is
