@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+.ipynb_checkpoints/
+
+# Data and results (never committed)
+outputs/*
+!outputs/.gitkeep
+data/raw/*
+!data/raw/.gitkeep
+models/
+
+# Microscopy formats
+*.czi
+*.vsi
+*.ets
+*.tif
+*.tiff
+*.nd2
+*.lif
+
+# Large arrays
+*.npy
+*.zarr/
+
+# Analyses (results of real data; never committed)
+analyses/
+
+# Personal hand annotations and local launcher scripts (never committed)
+data/annotations/*
+!data/annotations/.gitkeep
+annotate_*.bat

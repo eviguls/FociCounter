@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "focicounter"
+version = "0.3.0"
+description = "Nucleus segmentation and DNA-repair foci counting for IF microscopy"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = "MIT"
+dependencies = [
+    "numpy",
+    "scipy",
+    "scikit-image",
+    "pandas",
+    "pyyaml",
+    "tifffile",
+    "pydantic>=2",
+    "openpyxl",
+    "matplotlib",
+    # image formats (bioio picks the reader from the file type)
+    "bioio",
+    "bioio-czi",
+    "bioio-ome-tiff",
+    "bioio-tifffile",
+    # models (CPU is fine; torch from PyPI is CPU-only on Windows, MPS on Apple silicon)
+    "torch",
+    "cellpose>=4,<5",
+    "spotiflow",
+    # hand-counting window; napari 0.10+ needs Qt6, PyQt5 is the combination proven on the lab PC
+    "napari<0.10",
+    "pyqt5",
+    "pyqt5-qt5==5.15.2; sys_platform == 'win32'",  # newer Qt5 builds ship no Windows wheels
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+focicounter = "focicounter.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::pydantic.warnings.PydanticDeprecatedSince20",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B905"]  # zip(strict=) adds noise; lengths are checked where it matters

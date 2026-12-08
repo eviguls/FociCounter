@@ -1,0 +1,13 @@
+{
+  "name": "focicounter-tools",
+  "description": "FociCounter: Claude-guided DNA-damage foci counting for immunofluorescence images",
+  "owner": {
+    "name": "Evalds Viguls"
+  },
+  "plugins": [
+    {
+      "name": "focicounter",
+      "source": "./"
+    }
+  ]
+}

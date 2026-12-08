@@ -1,0 +1,34 @@
+name: focicounter
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - nomkl             # OpenBLAS, not MKL: MKL loads llvm-openmp libiomp5md and pip torch then fails
+  - libblas=*=*openblas  # (WinError 127 loading torch\lib\shm.dll)
+  - numpy
+  - scipy
+  - scikit-image
+  - pandas
+  - openpyxl
+  - pydantic>=2
+  - pyyaml
+  - tifffile
+  - zarr
+  - matplotlib-base   # not "matplotlib": it pulls conda Qt6/PySide6
+  - pyqt              # Qt for napari from conda-forge; pip PyQt6 fails to load (WinError 127, MSVC runtime clash)
+  - pytest
+  - ruff
+  - pip
+  - pip:
+      # CPU torch (no NVIDIA GPU here). For CUDA see README: install torch from
+      # https://download.pytorch.org/whl/cuXXX before cellpose/spotiflow.
+      - torch
+      - torchvision
+      - bioio
+      - bioio-czi
+      - bioio-ome-tiff
+      - bioio-tifffile    # plain (non-OME) TIFF
+      - cellpose
+      - spotiflow
+      - napari<0.10     # no [all]: Qt comes from conda-forge pyqt above; napari 0.10 needs Qt6, which fails on the lab PC
+      - -e .

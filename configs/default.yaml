@@ -1,0 +1,53 @@
+# FociCounter analysis settings (validated by focicounter.config.Settings; unknown keys are errors).
+# Pass with `focicounter init ... --config configs/default.yaml`; the settings are then copied into
+# the analysis' own analysis.yaml, which is the copy that counts. All sizes are in MICRONS.
+
+pixel_size_um: null            # null = read from the image file
+
+channels:
+  nuclear: DAPI                # name (case-insensitive) or index
+  foci: [GFP]                  # first entry is the one hand-counted for calibration
+
+projection:                    # only used for z-stacks
+  mode: mip                    # mip | best_focus
+  ref_channel: null            # best_focus slice chooser; null = nuclear channel
+
+segmentation:                  # Cellpose (cpsam) on the nuclear channel
+  target_pixel_um: 0.2         # downsample to this for speed on CPU
+  diameter_um: null
+  min_area_um2: 20
+  max_area_um2: 1000
+  drop_edge: true              # drop nuclei cut by the image border
+  edge_margin_um: 1.0          # ...or within this distance of it (Cellpose masks stop short of the edge)
+  gpu: false
+
+detector:
+  method: classical            # classical | spotiflow (calibration may switch it)
+  classical:
+    k: 3.0                     # min peak height (noise units)
+    h: 2.0                     # min prominence (noise units)
+    c: 2.0                     # focus outline threshold (noise units)
+    min_radius_um: 0.15
+    max_radius_um: 0.8
+    mask_mode: relative        # halo-proof focus outlines (area only, counts unchanged)
+  spotiflow:
+    model: general
+    target_pixel_um: 0.156     # image resampled so foci are ~3-5 px (0.0548 um/px -> scale 0.35)
+    prob_threshold: null       # null = model default
+
+sampling:                      # calibration sample for hand counting
+  n_nuclei: 12
+  min_fields: 5
+  min_per_group: 1
+  seed: 0
+
+calibration:
+  objective: r2_identity       # r2_identity (R^2 about y = x) | ccc
+  tolerance: 0.02              # ties within this go to the first method listed below
+  min_cv_score: 0.7            # cross-validated score below this -> flagged unreliable
+  search:
+    classical:
+      k: [2.5, 3.0, 3.5, 4.0, 5.0]
+      h: [1.0, 2.0, 3.0]
+    spotiflow:
+      prob_threshold: [0.3, 0.4, 0.5, 0.6, 0.7]
