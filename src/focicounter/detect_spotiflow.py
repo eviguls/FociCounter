@@ -12,6 +12,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy import ndimage as ndi
 from skimage.transform import resize
 
 _MODELS: dict[str, Any] = {}
@@ -74,4 +75,65 @@ def assign_nuclei(points: pd.DataFrame, labels: np.ndarray, pixel_size_um: float
     out["centroid_y_px"], out["centroid_x_px"] = out["y_px"], out["x_px"]
     out["centroid_y_um"] = out["y_px"] * pixel_size_um
     out["centroid_x_um"] = out["x_px"] * pixel_size_um
+    return out
+
+
+def nucleus_points(image: np.ndarray, labels: np.ndarray, pixel_size_um: float, input_scale: float,
+                   prob_thresh: float = 0.2, model: str = "general", nuclei: list[int] | None = None,
+                   pad_px: int = 16) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Spotiflow on each nucleus alone, with the contrast set by that nucleus (``normalize: nucleus``).
+
+    Each nucleus is cut out with ``pad_px`` of margin, everything outside it is set to the
+    nucleus median and the crop is scaled to its own 1-99.8 percentiles. Points outside their
+    nucleus are dropped. Returns the same table as ``assign_nuclei`` (plus prob).
+    """
+    t0 = time.perf_counter()
+    objs = ndi.find_objects(labels)
+    ids = nuclei if nuclei is not None else [i + 1 for i, o in enumerate(objs) if o is not None]
+    rows = []
+    for nid in ids:
+        if nid - 1 >= len(objs) or objs[nid - 1] is None:
+            continue
+        sy, sx = objs[nid - 1]
+        y0, y1 = max(0, sy.start - pad_px), min(labels.shape[0], sy.stop + pad_px)
+        x0, x1 = max(0, sx.start - pad_px), min(labels.shape[1], sx.stop + pad_px)
+        mask = labels[y0:y1, x0:x1] == nid
+        crop = image[y0:y1, x0:x1].astype(np.float32)
+        crop[~mask] = float(np.median(crop[mask]))
+        lo, hi = np.percentile(crop[mask], (1, 99.8))
+        crop = (crop - lo) / max(float(hi - lo), 1e-6)
+        pts, _ = spotiflow_points(crop, input_scale, prob_thresh=prob_thresh, model=model)
+        iy = np.clip(np.round(pts["y_px"].to_numpy()).astype(int), 0, mask.shape[0] - 1)
+        ix = np.clip(np.round(pts["x_px"].to_numpy()).astype(int), 0, mask.shape[1] - 1)
+        pts = pts[mask[iy, ix]]
+        rows.append(pd.DataFrame({"y_px": pts["y_px"].to_numpy() + y0, "x_px": pts["x_px"].to_numpy() + x0,
+                                  "prob": pts["prob"].to_numpy(), "nucleus": nid}))
+    df = pd.concat(rows, ignore_index=True) if rows else pd.DataFrame(columns=["y_px", "x_px", "prob", "nucleus"])
+    df["nucleus"] = df["nucleus"].astype(int)
+    df["centroid_y_px"], df["centroid_x_px"] = df["y_px"], df["x_px"]
+    df["centroid_y_um"], df["centroid_x_um"] = df["y_px"] * pixel_size_um, df["x_px"] * pixel_size_um
+    info = {"normalize": "nucleus", "input_scale": input_scale, "prob_thresh": prob_thresh,
+            "n_nuclei": len(ids), "runtime_s": round(time.perf_counter() - t0, 2), "n_points": len(df)}
+    return df, info
+
+
+def add_snr(points: pd.DataFrame, image: np.ndarray, labels: np.ndarray, half_px: int = 2) -> pd.DataFrame:
+    """Add ``snr``: (peak in a small window - nucleus median) / nucleus noise SD (robust, MAD)."""
+    out = points.copy()
+    if not len(out):
+        out["snr"] = pd.Series(dtype=float)
+        return out
+    img = image.astype(np.float32)
+    ids = np.unique(out["nucleus"].to_numpy())
+    stats = {}
+    for nid in ids:
+        v = img[labels == nid]
+        med = float(np.median(v))
+        stats[int(nid)] = (med, max(float(np.median(np.abs(v - med))) * 1.4826, 1e-6))
+    peak = ndi.maximum_filter(img, size=2 * half_px + 1)
+    iy = np.clip(np.round(out["y_px"].to_numpy()).astype(int), 0, img.shape[0] - 1)
+    ix = np.clip(np.round(out["x_px"].to_numpy()).astype(int), 0, img.shape[1] - 1)
+    med = np.array([stats[int(n)][0] for n in out["nucleus"]])
+    sd = np.array([stats[int(n)][1] for n in out["nucleus"]])
+    out["snr"] = (peak[iy, ix] - med) / sd
     return out

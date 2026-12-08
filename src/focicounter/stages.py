@@ -182,7 +182,14 @@ def calibrate(a: Analysis) -> dict:
     smp = pd.read_csv(a.path(*SAMPLE_TABLE)).set_index("nucleus_uid").loc[manual.index]
     cands = candidates(s.detector, s.calibration)
     channel = s.channels.foci[0]
-    sf_thresholds = [d.spotiflow.prob_threshold for d in cands if d.method == "spotiflow"]
+    # Spotiflow runs once per field and contrast mode, at the lowest threshold any candidate needs;
+    # thresholds and the brightness filter are then applied to those points for free.
+    sf_modes: dict[str, float | None] = {}
+    for d in cands:
+        if d.method == "spotiflow":
+            t = d.spotiflow.prob_threshold
+            prev = sf_modes.get(d.spotiflow.normalize, t)
+            sf_modes[d.spotiflow.normalize] = None if t is None or prev is None else min(t, prev)
 
     counts = pd.DataFrame(index=manual.index, columns=range(len(cands)), dtype=float)
     for fid, rows in smp.groupby("field_id"):
@@ -190,13 +197,15 @@ def calibrate(a: Analysis) -> dict:
         labels = load_mask(a.nuclei_mask(str(fid)))
         image = img.channel(channel)
         nuclei = rows["nucleus"].astype(int).tolist()
-        points = None
-        if sf_thresholds:
-            points, _ = spotiflow_candidates(image, labels, img.pixel_size_um, s.detector,
-                                             min_threshold=min(sf_thresholds))
+        points = {}
+        for mode, thr in sf_modes.items():
+            det0 = s.detector.model_copy(deep=True)
+            det0.spotiflow.normalize = mode
+            points[mode], _ = spotiflow_candidates(image, labels, img.pixel_size_um, det0,
+                                                   min_threshold=thr, nuclei=nuclei)
         for ci, det in enumerate(cands):
             got = count_per_nucleus(image, labels, img.pixel_size_um, det, nuclei,
-                                    points if det.method == "spotiflow" else None)
+                                    points[det.spotiflow.normalize] if det.method == "spotiflow" else None)
             for u, n in zip(rows.index, nuclei):
                 counts.loc[u, ci] = got[n]
         log.info("calibration counts done for %s (%d nuclei x %d candidates)", fid, len(nuclei), len(cands))
