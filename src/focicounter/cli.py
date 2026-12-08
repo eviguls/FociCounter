@@ -8,6 +8,8 @@
     focicounter calibrate ANALYSIS
     focicounter count    ANALYSIS [--uncalibrated]
     focicounter status   ANALYSIS
+    focicounter list     [ROOT]          (all analyses in a results folder + their next step)
+    focicounter demo     OUT_DIR         (synthetic demo images with known foci counts)
     focicounter inspect  IMAGE
     focicounter doctor   [--models]      (check this computer can run everything)
 
@@ -140,6 +142,32 @@ def _review(a: argparse.Namespace) -> None:
     print(f"REVIEW WINDOW CLOSED. {n} nuclei excluded in total.")
 
 
+def _list(a: argparse.Namespace) -> None:
+    from .analysis import METADATA_FILE, Analysis
+
+    root = Path(a.root)
+    found = sorted(p.parent for p in root.glob(f"*/{METADATA_FILE}")) if root.is_dir() else []
+    if not found:
+        print(f"No analyses found in {root.resolve()}")
+        return
+    for d in found:
+        try:
+            an = Analysis(d)
+            print(f"{an.meta.name}  (created {an.meta.created[:10]}, {len(an.meta.fields)} images)  "
+                  f"folder: {d.resolve()}\n    NEXT STEP: {next_step(an)}")
+        except Exception as e:  # noqa: BLE001 - one broken folder must not hide the others
+            print(f"{d.name}: could not be read ({type(e).__name__}: {e})")
+
+
+def _demo(a: argparse.Namespace) -> None:
+    from .demo import GROUPS, make_demo
+
+    out = make_demo(a.out_dir, seed=a.seed)
+    print(f"Demo images written to {out.resolve()}: groups {list(GROUPS)}, 3 images each, channels DAPI "
+          "(nuclei) and 53BP1 (foci). True counts: truth.csv and truth_summary.csv.\n"
+          f"Next: focicounter init \"{out}\" --name demo --nuclear DAPI --foci 53BP1")
+
+
 def _doctor(a: argparse.Namespace) -> None:
     from .doctor import run
 
@@ -201,6 +229,15 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("status", help="show the stages of an analysis")
     s.add_argument("analysis")
     s.set_defaults(func=_status)
+
+    s = sub.add_parser("list", help="list the analyses in a results folder and their next step")
+    s.add_argument("root", nargs="?", default="analyses")
+    s.set_defaults(func=_list)
+
+    s = sub.add_parser("demo", help="write a small synthetic experiment with known foci counts")
+    s.add_argument("out_dir")
+    s.add_argument("--seed", type=int, default=0)
+    s.set_defaults(func=_demo)
 
     s = sub.add_parser("doctor", help="check that this computer can run FociCounter")
     s.add_argument("--models", action="store_true", help="also download the Cellpose and Spotiflow weights")
