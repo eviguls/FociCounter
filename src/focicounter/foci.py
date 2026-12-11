@@ -20,20 +20,41 @@ from .detect_classical import detect_foci
 
 
 def spotiflow_candidates(image: np.ndarray, labels: np.ndarray, px: float, det: Detector,
-                         min_threshold: float | None = None) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Spotiflow points inside nuclei, with their probability (``prob``)."""
-    from .detect_spotiflow import assign_nuclei, default_threshold, input_scale_for, spotiflow_points
+                         min_threshold: float | None = None,
+                         nuclei: list[int] | None = None) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Spotiflow points inside nuclei, with their probability (``prob``) and brightness (``snr``).
+
+    ``det.spotiflow.normalize`` picks one run per image or one per nucleus (only ``nuclei`` if
+    given, which keeps calibration fast).
+    """
+    from .detect_spotiflow import (
+        add_snr,
+        assign_nuclei,
+        default_threshold,
+        input_scale_for,
+        nucleus_points,
+        spotiflow_points,
+    )
 
     cfg = det.spotiflow
     thr = min_threshold if min_threshold is not None else (
         cfg.prob_threshold if cfg.prob_threshold is not None else default_threshold(cfg.model))
     scale = input_scale_for(px, cfg.target_pixel_um)
-    pts, info = spotiflow_points(image, scale, prob_thresh=thr, model=cfg.model)
-    return assign_nuclei(pts, labels, px), info
+    if cfg.normalize == "nucleus":
+        pts, info = nucleus_points(image, labels, px, scale, prob_thresh=thr, model=cfg.model, nuclei=nuclei)
+    else:
+        raw, info = spotiflow_points(image, scale, prob_thresh=thr, model=cfg.model)
+        pts = assign_nuclei(raw, labels, px)
+        if nuclei is not None:
+            pts = pts[pts["nucleus"].isin(nuclei)].reset_index(drop=True)
+    return add_snr(pts, image, labels), info
 
 
-def filter_points(points: pd.DataFrame, threshold: float) -> pd.DataFrame:
-    return points[points["prob"] >= threshold].reset_index(drop=True)
+def filter_points(points: pd.DataFrame, threshold: float, min_snr: float | None = None) -> pd.DataFrame:
+    keep = points["prob"] >= threshold
+    if min_snr is not None:
+        keep &= points["snr"] >= min_snr
+    return points[keep].reset_index(drop=True)
 
 
 def detect(image: np.ndarray, labels: np.ndarray, px: float, det: Detector,
@@ -55,7 +76,7 @@ def detect(image: np.ndarray, labels: np.ndarray, px: float, det: Detector,
         points, info["spotiflow"] = spotiflow_candidates(image, labels, px, det)
     thr = det.spotiflow.prob_threshold
     thr = default_threshold(det.spotiflow.model) if thr is None else thr
-    pts = filter_points(points, thr)
+    pts = filter_points(points, thr, det.spotiflow.min_snr)
     foci, nsum, flab = detect_foci(image, labels, px, seeds=pts, **{**params, "mask_mode": "relative"})
     if len(foci):
         foci["prob"] = pts.loc[foci["seed_id"].to_numpy(), "prob"].to_numpy()
@@ -76,7 +97,7 @@ def count_per_nucleus(image: np.ndarray, labels: np.ndarray, px: float, det: Det
 
         thr = det.spotiflow.prob_threshold
         thr = default_threshold(det.spotiflow.model) if thr is None else thr  # same rule as detect()
-        vc = filter_points(points, thr)["nucleus"].value_counts()
+        vc = filter_points(points, thr, det.spotiflow.min_snr)["nucleus"].value_counts()
         return {n: int(vc.get(n, 0)) for n in nuclei}
     sub = np.where(np.isin(labels, nuclei), labels, 0)
     _, nsum, _ = detect_foci(image, sub, px, **det.classical.model_dump())

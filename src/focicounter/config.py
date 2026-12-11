@@ -73,6 +73,12 @@ class SpotiflowCfg(_Strict):
     model: str = "general"
     target_pixel_um: float = Field(0.156, gt=0)  # 0.0548 µm/px -> input scale 0.35 (best on New-10)
     prob_threshold: float | None = Field(None, gt=0, lt=1)  # None = model default
+    # "image": contrast set over the whole image (one Spotiflow run per image); "nucleus": each
+    # nucleus is run on its own with its own contrast, so faint foci in a dim nucleus next to a
+    # bright one are not lost (on the 53BP1 pilot: cross-validated R2 0.17 -> 0.47 with min_snr 2).
+    normalize: Literal["image", "nucleus"] = "image"
+    # Drop spots whose peak is less than this many noise SDs above the nucleus median (None = keep all).
+    min_snr: float | None = Field(None, ge=0)
 
 
 class Detector(_Strict):
@@ -107,7 +113,8 @@ class Calibration(_Strict):
     search: dict[Literal["classical", "spotiflow"], dict[str, list[Any]]] = Field(
         default_factory=lambda: {
             "classical": {"k": [2.5, 3.0, 3.5, 4.0, 5.0], "h": [1.0, 2.0, 3.0]},
-            "spotiflow": {"prob_threshold": [0.3, 0.4, 0.5, 0.6, 0.7]},
+            "spotiflow": {"prob_threshold": [0.3, 0.4, 0.5, 0.6, 0.7], "normalize": ["image", "nucleus"],
+                          "min_snr": [None, 2.0]},
         }
     )
     # Candidates scoring within ``tolerance`` of the best are considered tied; the tie goes to the
@@ -140,6 +147,12 @@ class Settings(_Strict):
     def fingerprint(self, keys: frozenset[str] | set[str]) -> str:
         """Short hash of the given top-level sections (detects edits after a stage has run)."""
         relevant = self.model_dump(mode="json", include=set(keys))
+        sf = relevant.get("detector", {}).get("spotiflow", {})
+        # options added in 0.5.0: left out while at their defaults, so analyses calibrated
+        # before keep their fingerprint
+        for k, default in (("normalize", "image"), ("min_snr", None)):
+            if k in sf and sf[k] == default:
+                del sf[k]
         return hashlib.sha256(json.dumps(relevant, sort_keys=True).encode()).hexdigest()[:12]
 
 

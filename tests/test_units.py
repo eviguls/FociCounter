@@ -78,7 +78,7 @@ def test_agreement_penalises_bias_unlike_pearson():
 def test_candidates_are_per_method_grids():
     s = Settings()
     cands = candidates(s.detector, s.calibration)
-    assert len(cands) == 5 * 3 + 5
+    assert len(cands) == 5 * 3 + 5 * 2 * 2  # classical k x h; spotiflow threshold x normalize x min_snr
     assert {c.method for c in cands} == {"classical", "spotiflow"}
     assert cands[0].classical.c == s.detector.classical.c  # untouched params come from the base
 
